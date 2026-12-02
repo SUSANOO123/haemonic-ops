@@ -67,3 +67,16 @@
 - 모델: 기본 `claude-opus-5-5`. 바꾸려면 환경변수 `RECEIPT_MODEL` (예: `claude-haiku-5-5` 는 훨씬 싸지만 손글씨·흐린 사진에서 덜 정확할 수 있다).
 - 접근 확인: 앱이 Supabase `ai_ticket()` 으로 1회용 표를 받아 함께 보내고, 함수가 `ai_ticket_check()` 로 되묻는다(`supabase_ai.sql`). 이 SQL 을 넣기 전에는 기기 열쇠가 있는 기기에서만 된다.
 - `supabase_ai.sql` 은 `req_ip()` 도 고친다 — 요청자가 꾸밀 수 있는 `x-forwarded-for` 대신 `cf-connecting-ip` 를 먼저 쓴다.
+
+## 매출·급여는 사장님 비밀번호를 서버가 확인한 요청에만 (2026-12-02)
+
+`supabase_private.sql` — `supabase_ai.sql` 다음에 실행한다(틀린 횟수를 인터넷 주소별로 세므로 `req_ip()` 보강이 먼저).
+
+- 매장 문서(`state:…`)는 표를 직접 읽고 쓰지 못하고 `doc_get` / `doc_put` 함수로만 드나든다.
+- 요청에 `x-owner-key`(사장님 비밀번호 해시)가 달려 있고 서버 표 `app_owner` 의 값과 같으면 전부, 아니면 가린 사본:
+  어제보다 오래된 매출은 입력자·시각만 남긴 표시(`hidden`)로, `payroll`·`staff[].pay`·지난 날짜 매출 정산 금액(`ev`)은 빠진다.
+- 직원 기기가 저장하면 서버가 그 부분을 서버 것으로 되살린다. 직원이 넣을 수 있는 매출은 오늘·어제와 아직 없는 날뿐.
+- 사장님 비밀번호 해시는 공용 문서에서 빠지고 `app_owner` 표로 옮겨진다. 확인은 `owner_check`, 바꾸기는 `owner_set`.
+  한 인터넷 주소에서 15분에 8번 틀리면 15분 잠긴다.
+- 앱(store.js)은 서버에 이 함수들이 없으면 예전 방식으로 돈다 → 앱을 먼저 배포하고, 기기들이 새 판으로 바뀐 뒤 SQL 을 넣는다.
+- 시험: 시험용 Postgres(PGlite)에 이 SQL 을 그대로 올려 41가지 확인 + store.js 두 벌과 묶은 동시 저장 시뮬레이션.

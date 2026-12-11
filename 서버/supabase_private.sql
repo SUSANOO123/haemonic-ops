@@ -4,9 +4,9 @@
 -- 이제부터: 매장 문서는 표를 직접 읽고 쓰지 못한다. 모든 기기가 아래 두 함수로만 드나든다.
 --   doc_get(key)            사장님 비밀번호(x-owner-key 머리글)가 맞으면 전부, 아니면 매출·급여를 뺀 사본
 --   doc_put(key, doc, base) 서버가 아직 base 판일 때만 저장. 비밀번호 없는 기기가 보낸 문서는 매출·급여를 서버 것으로 되살려 저장
--- 가려지는 것(직원 기기): 어제보다 오래된 날의 매출(입력자·시각만 남긴 표시로 바뀜) · 확정 인건비/급여(payroll) · 직원 시급·월급(staff[].pay)
---                        · 지난 날짜 "포스 마감·매출 정산" 완료 기록에 붙은 매출 금액(ev)
--- 직원은 여전히: 오늘·어제 매출 입력/수정, 빠진 날 채우기 (서버가 그 날짜만 받아 준다)
+-- 가려지는 것(직원 기기): 모든 날의 매출(입력자·시각만 남긴 표시로 바뀜 — 2026-12-11: 오늘 것도) · 확정 인건비/급여(payroll) · 직원 시급·월급(staff[].pay)
+--                        · "포스 마감·매출 정산" 완료 기록에 붙은 매출 금액(ev)
+-- 직원은 여전히: 오늘·어제 매출 입력/다시 입력, 빠진 날 채우기 (서버가 그 날짜만 받아 준다). 입력한 뒤에는 직원 기기에 다시 내려가지 않는다
 --
 -- 사장님 비밀번호 해시는 공용 문서(shared:issues)에서 빼서 아무도 읽을 수 없는 표(app_owner)로 옮긴다.
 -- 맞는지는 owner_check() 로 서버에 묻는다. 한 인터넷 주소에서 15분에 8번 틀리면 15분 잠근다.
@@ -137,15 +137,15 @@ language sql immutable as $$
   where t->>'ev' = 'money' limit 1;
 $$;
 
--- 직원 기기에 주는 사본: 어제보다 오래된 매출은 표시만, 급여·시급·지난 매출 금액은 뺀다
+-- 직원 기기에 주는 사본: 매출은 날마다 표시만(오늘 것도), 급여·시급·매출 정산 금액은 뺀다
 create or replace function public.doc_strip(d jsonb) returns jsonb
 language plpgsql stable as $$
-declare y text := to_char((now() at time zone 'Asia/Seoul')::date - 1, 'YYYY-MM-DD'); mid text; j jsonb;
+declare mid text; j jsonb;
 begin
   if d is null then return null; end if;
   if jsonb_typeof(d->'sales') = 'object' then
-    select coalesce(jsonb_object_agg(e.key, case when e.key >= y then e.value
-        else jsonb_build_object('by', coalesce(e.value->'by', '""'::jsonb), 'at', coalesce(e.value->'at', '""'::jsonb), 'hidden', true) end), '{}'::jsonb)
+    select coalesce(jsonb_object_agg(e.key,
+        jsonb_build_object('by', coalesce(e.value->'by', '""'::jsonb), 'at', coalesce(e.value->'at', '""'::jsonb), 'hidden', true)), '{}'::jsonb)
       into j from jsonb_each(d->'sales') e;
     d := jsonb_set(d, '{sales}', j);
   end if;
@@ -157,7 +157,7 @@ begin
   end if;
   mid := public.doc_money_task(d);
   if mid is not null and jsonb_typeof(d->'days') = 'object' then
-    select coalesce(jsonb_object_agg(e.key, case when e.key < y and (e.value #> array['inst', mid, 'ev']) is not null
+    select coalesce(jsonb_object_agg(e.key, case when (e.value #> array['inst', mid, 'ev']) is not null
         then e.value #- array['inst', mid, 'ev'] else e.value end), '{}'::jsonb)
       into j from jsonb_each(d->'days') e;
     d := jsonb_set(d, '{days}', j);
@@ -194,12 +194,13 @@ begin
                          where e->>'id' = x.v->>'id' limit 1) ov on true;
     p := jsonb_set(p, '{staff}', j);
   end if;
-  -- 지난 날짜 매출 정산 금액
+  -- 매출 정산 금액: 직원 사본에는 빠져 있으므로 서버 것을 되살린다. 오늘·어제는 직원이 새로 적어 보냈으면 그것을 받는다
   mid := coalesce(public.doc_money_task(p), public.doc_money_task(o));
   if mid is not null and jsonb_typeof(p->'days') = 'object' and jsonb_typeof(o->'days') = 'object' then
-    for k in select e.key from jsonb_each(p->'days') e where e.key < y loop
+    for k in select e.key from jsonb_each(p->'days') e loop
       ev := o #> array['days', k, 'inst', mid, 'ev'];
-      if ev is not null and (p #> array['days', k, 'inst', mid]) is not null then
+      if ev is not null and (p #> array['days', k, 'inst', mid]) is not null
+         and (k < y or (p #> array['days', k, 'inst', mid, 'ev']) is null) then
         p := jsonb_set(p, array['days', k, 'inst', mid, 'ev'], ev, true);
       end if;
     end loop;

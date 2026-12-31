@@ -1614,18 +1614,11 @@ input.won{text-align:right;font-variant-numeric:tabular-nums}
 @media (max-width:480px){.statMons .card{padding-left:12px;padding-right:10px}.statMons .cv.sm2{font-size:17px;letter-spacing:-.3px}}
 .tkLog.stat.kg{min-width:660px}
 .tkLog.stat tbody tr.yr td,.tkLog.stat tbody tr.yr td:first-child{background:var(--surface-2);font-weight:700}
-.loads.mons{padding:2px 6px}
-.loads.mons .lrow{width:100%;background:none;border:0;border-bottom:1px solid var(--rule-soft);border-radius:4px;color:inherit;text-align:left;cursor:pointer;padding:10px 8px;min-height:48px}
-.loads.mons .lrow:last-child{border-bottom:0}
-.loads.mons .lrow:hover,.loads.mons .lrow.on{background:var(--surface-2)}
-.loads.mons .lrow.on .ln{font-weight:700;color:var(--ink)}
-.loads.mons .ln{flex:0 0 78px;overflow:visible}
-.loads.mons .ln small{display:block;font-size:11px;color:var(--muted);font-weight:400}
-.loads.mons .lbar{height:12px}
-.loads.mons .lv{flex:0 0 300px}
-.loads.mons .lv b{color:var(--ink);font-size:15px}
-.loads.mons .lv small{display:block;margin-top:1px}
-@media (max-width:760px){.loads.mons .lrow{flex-wrap:wrap;gap:4px 10px}.loads.mons .lbar{flex:1 1 50%}.loads.mons .lv{flex:1 0 100%;text-align:left;padding-left:88px}}
+.dcBar{position:relative}
+.dcVal{position:absolute;left:50%;transform:translateX(-50%);margin-bottom:3px;font-size:11px;line-height:1.2;color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
+.dcCol.on .dcX{font-weight:700;color:var(--ink)}
+.dcCol.on .dcBar{background:var(--surface-2)}
+.statStrip .dcWrap{padding-top:26px}
 .statMon{display:flex;align-items:center;gap:8px;margin:0 0 14px}
 .statMon select{min-height:44px;padding:8px 12px;border:1px solid var(--rule);border-radius:8px;background:var(--surface);font-size:17px;font-weight:700}
 .dcMore summary{cursor:pointer;padding:12px 4px;font-size:14px;color:var(--ink-2)}

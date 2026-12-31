@@ -4654,14 +4654,18 @@ const App = (() => {
   /* 최근 6개월 총매출 — 어느 기간을 보고 있든 달별 흐름이 바로 보이게. 줄을 누르면 그 달로 */
   function statMonthStrip(cur) {
     const all = statMonths(), G = {};
-    all.slice(-7).forEach((m) => { const ds = monthDates(m).filter((k) => k <= dateKey()), xs = ds.map((k) => ({ k, r: statRec(k) })).filter((x) => x.r); G[m] = { g: salesSum(xs), days: ds.length }; });
-    const ms = all.slice(-6).reverse(); if (!ms.some((m) => G[m].g.n)) return '';
-    const mx = Math.max(...ms.map((m) => G[m].g.tot), 1), yrs = new Set(ms.map((m) => m.slice(0, 4))).size > 1, avg = (m) => (G[m] && G[m].g.n ? G[m].g.tot / G[m].g.n : 0);
-    return `<div class="hd sub2"><h3>월별 총매출</h3><span class="hint keep" style="margin:0">최근 6개월 · 줄을 누르면 그 달로</span><button class="btn sm" data-act="sper" data-p="all" style="margin-left:auto">전체 달 보기</button></div>
-      <div class="loads mons">${ms.map((m) => { const { g, days } = G[m], b = avg(monthShiftKey(m, -1)), d = b && g.n ? Math.round((avg(m) - b) / b * 100) : null, part = m === curMonth();
-        return `<button type="button" class="lrow${m === cur ? ' on' : ''}" data-act="statMon" data-k="${m}"><span class="ln">${yrs ? `${m.slice(2, 4)}년 ` : ''}${Number(m.slice(5))}월${part ? '<small>진행 중</small>' : ''}</span><span class="lbar"><i style="width:${g.tot / mx * 100}%"></i></span>
-          <span class="lv">${g.n ? `<b>${fmtWon(g.tot)}</b><small>${g.n === days ? `${days}일` : `${days}일 중 ${g.n}일 입력`} · 하루 평균 ${fmtWon(Math.round(g.tot / g.n))}${d == null ? '' : ` · 전달 대비 ${d > 0 ? '▲ +' : d < 0 ? '▼ ' : ''}${d}%`}</small>` : '<small>입력 없음</small>'}</span></button>`; }).join('')}</div>
-      <p class="hint keep">"전달 대비"는 하루 평균 매출로 비교한 값입니다. 진행 중인 달도 공평하게 보려는 것입니다.</p>`;
+    all.slice(-13).forEach((m) => { const ds = monthDates(m).filter((k) => k <= dateKey()), xs = ds.map((k) => ({ k, r: statRec(k) })).filter((x) => x.r); G[m] = { g: salesSum(xs), days: ds.length }; });
+    const ms = all.slice(-12); if (!ms.some((m) => G[m].g.n)) return '';
+    const yrs = new Set(ms.map((m) => m.slice(0, 4))).size > 1, avg = (m) => (G[m] && G[m].g.n ? G[m].g.tot / G[m].g.n : 0);
+    const info = (m) => { const { g, days } = G[m], b = avg(monthShiftKey(m, -1)), d = b && g.n ? Math.round((avg(m) - b) / b * 100) : null;
+      return { ent: g.n === days ? `${days}일` : `${days}일 중 ${g.n}일`, day: g.n ? fmtWon(Math.round(g.tot / g.n)) : '', diff: d == null ? '' : `${d > 0 ? '▲ +' : d < 0 ? '▼ ' : ''}${d}%` }; };
+    const sel = ms.includes(cur) && G[cur].g.n ? cur : ms.slice().reverse().find((m) => G[m].g.n), si = info(sel);
+    setTimeout(() => { const w = document.querySelector('.statStrip .dcWrap'); if (w) w.scrollLeft = w.scrollWidth; }, 0);   // 좁은 화면에서는 최근 달부터 보이게
+    return `<div class="statStrip"><div class="hd sub2"><h3>월별 총매출</h3><span class="hint keep" style="margin:0">최근 ${ms.length}개월 · 막대를 누르면 그 달로</span><button class="btn sm" data-act="sper" data-p="all" style="margin-left:auto">전체 달 보기</button></div>
+      ${salesBars(ms.map((m, i) => { const { g } = G[m], x = info(m);
+        return { rec: g.n ? { total: g.tot, store: g.store, deliv: g.deliv, take: g.take } : null, nm: monthLabel(m) + (m === curMonth() ? ' (진행 중)' : ''), lb: yrs && (i === 0 || m.slice(5) === '01') ? `${m.slice(2, 4)}.${Number(m.slice(5))}` : `${Number(m.slice(5))}월`, act: 'statMon', k: m, on: m === cur, val: g.n ? manWon(g.tot) : '',
+          sub: [`입력|${x.ent}`, ...(x.day ? [`하루 평균|${x.day}`] : []), ...(x.diff ? [`전달 대비|${x.diff}`] : [])].join('\n') }; }), 'all', ms.length > 6 ? ms.length * 52 + 46 + 'px' : '')}
+      <p class="hint keep"><b>${monthLabel(sel)}${sel === curMonth() ? ' (진행 중)' : ''} ${fmtWon(G[sel].g.tot)}</b> · ${si.ent} 입력 · 하루 평균 ${si.day}${si.diff ? ` · 전달 대비 ${si.diff}` : ''}<br>막대 위 숫자는 그 달 총매출(만 원)이고, "전달 대비"는 하루 평균 매출로 비교한 값입니다.</p></div>`;
   }
   const manWon = (v) => (v >= 1e8 ? `${Math.round(v / 1e7) / 10}억` : `${Math.round(v / 1e4).toLocaleString('ko-KR')}만`);
   const CH_F = [['store', '홀', 's'], ['deliv', '배달', 'd'], ['take', '포장', 'p']];
@@ -4680,8 +4684,8 @@ const App = (() => {
       <div class="dcGrid">${ticks.map((t) => `<span style="bottom:${t / top * 100}%"><b>${manWon(t)}</b></span>`).join('')}</div>
       <div class="dcCols">${bars.map((x) => {
         const tip = x.rec ? [x.nm, ...(sch === 'all' ? [`총매출|${fmtWon(salesTotal(x.rec))}`] : []), ...x.ps.map((q) => `${q.n}|${fmtWon(q.v)}|${q.c}`), ...(x.sub ? [x.sub] : [])].join('\n') : `${x.nm}\n미입력|눌러서 입력`;
-        return `<button type="button" class="dcCol${x.rec ? '' : ' none'}" data-act="${x.act}" data-k="${x.k}" data-tip="${esc(tip)}" aria-label="${esc(tip.replace(/\|[sdpn](?=\n|$)/g, '').replace(/\|/g, ' ').replace(/\n/g, ', '))}">
-          <span class="dcBar"><span class="dcStack" style="height:${x.v / top * 100}%">${x.ps.map((q) => `<i class="${q.c}" style="flex:${q.v} 0 0"></i>`).join('')}</span></span><span class="dcX">${x.lb}</span></button>`; }).join('')}</div></div></div>`;
+        return `<button type="button" class="dcCol${x.rec ? '' : ' none'}${x.on ? ' on' : ''}" data-act="${x.act}" data-k="${x.k}" data-tip="${esc(tip)}" aria-label="${esc(tip.replace(/\|[sdpn](?=\n|$)/g, '').replace(/\|/g, ' ').replace(/\n/g, ', '))}">
+          <span class="dcBar">${x.val ? `<span class="dcVal" style="bottom:${x.v / top * 100}%">${x.val}</span>` : ''}<span class="dcStack" style="height:${x.v / top * 100}%">${x.ps.map((q) => `<i class="${q.c}" style="flex:${q.v} 0 0"></i>`).join('')}</span></span><span class="dcX">${x.lb}</span></button>`; }).join('')}</div></div></div>`;
   }
   /* 일별 막대 — 누르면 그날 상세(빈 날은 입력 창) */
   function salesChart(all, sch) {
